@@ -98,6 +98,13 @@ end
 
 -- What the page needs before anything else. Said once, and only when the rest works:
 -- until then their game goes on asking.
+-- A server config written before the death keys: the hospital on the interact key.
+local function keys_of(list)
+	local out = table.clone(type(list) == "table" and list or {})
+	out.hospital = out.hospital or out.interact
+	return out
+end
+
 local function send_init(source: number, s)
 	if s.init then
 		return
@@ -106,8 +113,8 @@ local function send_init(source: number, s)
 	net.emit(source, "xel:client:init", {
 		locale = Core.pageText(),
 		currency = Config.currency,
-		keys = Config.keys,
-		pad = Config.pad,
+		keys = keys_of(Config.keys),
+		pad = keys_of(Config.pad),
 		theme = Config.theme,
 		hudMode = Config.hud,
 		hudShift = Config.hudShift,
@@ -335,10 +342,14 @@ play = function(source: number, s, citizenid: string, resumed: boolean?)
 		end)
 	end
 	Core.places.sendTo(source)
+	-- New characters start at a `spawn` place (one at random), else the old single spot.
+	-- It is also where they go when their own last spot can't be reached.
+	local start = Core.places.spot("spawn") or Core.spawnPoint or Config.characters.spawn
 	net.emit(source, "xel:client:spawn", {
 		id = s.spawnId,
 		-- After a restart of the core they are already standing there.
-		position = not resumed and (c.position or Core.spawnPoint or Config.characters.spawn) or nil,
+		position = not resumed and (c.position or start) or nil,
+		fallback = not resumed and c.position and start or nil,
 		model = not resumed and c.model or nil,
 		preset = not resumed and c.preset or nil,
 		dead = Config.death.rejoinDead and c.metadata.isDead == true,
